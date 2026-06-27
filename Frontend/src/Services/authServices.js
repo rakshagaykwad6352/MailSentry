@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://mail-sentry-api.onrender.com";
 const ANALYZE_LIVE_URL = `${BASE_URL}/api/analyze-live`;
 
 // Configure global default parameters exactly like your reference sample
