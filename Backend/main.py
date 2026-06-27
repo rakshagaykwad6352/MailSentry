@@ -63,6 +63,7 @@ ALLOWED_DOMAINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://127.0.0.1:8000",
+    "https://mail-sentry.vercel.app",
     FRONTEND_PRODUCTION_URL  # Dynamically appended live address
 ]
 
