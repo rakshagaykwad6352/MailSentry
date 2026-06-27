@@ -1,8 +1,7 @@
+import importlib
 import re
-from turtle import clear
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from typing import Dict, Any, Tuple
+from typing import Dict, Any
+
 
 class GmailIngestionEngine:
     @staticmethod
@@ -15,9 +14,21 @@ class GmailIngestionEngine:
     def fetch_latest_message_context(self, access_token: str) -> Dict[str, Any]:
             """Authenticates directly with Google API resorce servers
                 and extracts vital structrual tracking keys from the latest email."""
+            if not access_token or not str(access_token).strip():
+                return {"error": "A non-empty access token is required."}
+
             try:
-                credentials = Credentials(token=access_token)
-                service = build('gmail', 'v1', credentials=credentials)
+                try:
+                    credentials_module = importlib.import_module("google.oauth2.credentials")
+                    discovery_module = importlib.import_module("googleapiclient.discovery")
+                except ImportError:
+                    return {"error": "Google API client dependencies are not installed. Install google-auth and google-api-python-client."}
+
+                credentials_cls = credentials_module.Credentials
+                build_client = discovery_module.build
+
+                credentials = credentials_cls(token=access_token)
+                service = build_client('gmail', 'v1', credentials=credentials)
             
                     
                 messages_result = service.users().messages().list(userId='me', maxResults=1).execute()
@@ -35,11 +46,12 @@ class GmailIngestionEngine:
                 from_header_value = ""
                 subject_header_value = ""
                 for header in headers:
-                    if header['name'].lower() =='from':
-                            
-                        from_header_value = header['value']
-                    if header['name'].lower() == 'subject':
-                        subject_header_value = header['value']
+                    name = (header.get('name') or '').lower()
+                    value = header.get('value') or ""
+                    if name == 'from':
+                        from_header_value = value
+                    if name == 'subject':
+                        subject_header_value = value
                 extracted_domain = self._extract_domain_from_sender(from_header_value)
                                                      
                 return {

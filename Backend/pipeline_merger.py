@@ -1,66 +1,64 @@
-from typing import Dict, Any
-from ml_engine import LinguisticSafetyClassifier
-from network_engine import NetworkSecurityResolver
-from gmail_engine import GmailIngestionEngine
+from typing import Any, Dict
+
+try:
+    from .ml_engine import LinguisticSafetyClassifier
+except ImportError:
+    from ml_engine import LinguisticSafetyClassifier
+
+try:
+    from .network_engine import NetworkSecurityResolver
+except ImportError:
+    from network_engine import NetworkSecurityResolver
+
+try:
+    from .gmail_engine import GmailIngestionEngine
+except ImportError:
+    from gmail_engine import GmailIngestionEngine
+
 
 class ProductionOrchestrationPipeline:
     def __init__(self) -> None:
         self.ml_classifier = LinguisticSafetyClassifier()
         self.dns_resolver = NetworkSecurityResolver()
         self.gmail_extractor = GmailIngestionEngine()
-    def execute_live_analysis_cycle(self, access_token:str) -> Dict[str, Any]:
-        """Coordinates full horizontal integration task workflows across isolated engines
-            Compiles distinct data segments into an immutable data structure schema."""
-            
-        #1 Contact Google Datastores
-        
+
+    def execute_live_analysis_cycle(self, access_token: str) -> Dict[str, Any]:
+        """Coordinates the full analysis workflow across the isolated backend engines."""
+        if not access_token or not str(access_token).strip():
+            return {"pipeline_execution_status": "FAILED", "error_details": "A non-empty access token is required."}
+
         gmail_data = self.gmail_extractor.fetch_latest_message_context(access_token)
         if gmail_data.get("error") is not None:
-        
-            return {
-                "pipeline_execution_status":
-                    'FAILED',
-                "error_details": gmail_data["error"]
-            }
-            
-        #2 Compute linguistic risk probability arrays
-        
-        email_body = gmail_data["body_snippet"]
+            return {"pipeline_execution_status": "FAILED", "error_details": gmail_data["error"]}
+
+        email_body = gmail_data.get("body_snippet", "")
         ml_analysis = self.ml_classifier.compute_risk_probability(email_body)
-        
-        #3 Execute Domain Zone DNS Lookups
-        
-        sender_domain = gmail_data["sender_domain"]
+
+        sender_domain = gmail_data.get("sender_domain", "")
         dns_analysis = self.dns_resolver.analyze_domain_security(sender_domain)
-        
-        #4 Final Unified Data Structure Formulation
-        
+
         return {
             "pipeline_execution_status": "COMPLETED",
-            "email_metadata":{
-                "id": gmail_data["message_id"],
-                "sender_raw": gmail_data["sender"],
+            "email_metadata": {
+                "id": gmail_data.get("message_id", ""),
+                "sender_raw": gmail_data.get("sender", ""),
                 "parsed_domain": sender_domain,
-                "subject_line":gmail_data["subject"]
+                "subject_line": gmail_data.get("subject", ""),
             },
             "security_vectors": {
-                "linguistic_ml_risk": ml_analysis["spam_probability"],
-                "dns_infrastructure":{
-                    "has_valid_mx" : dns_analysis["has_mx"],
-                    "spf_string" : dns_analysis["spf_record"],
-                    "dmarc_string" : dns_analysis["dmarc_record"]
-                }
-            }
+                "linguistic_ml_risk": ml_analysis.get("spam_probability", 0.0),
+                "dns_infrastructure": {
+                    "has_valid_mx": dns_analysis.get("has_mx", False),
+                    "spf_string": dns_analysis.get("spf_record"),
+                    "dmarc_string": dns_analysis.get("dmarc_record"),
+                },
+            },
         }
-        
+
+
 if __name__ == "__main__":
     print("[ORCHESTRATOR]: Initializing unified multi-engine context mapping...")
     pipeline = ProductionOrchestrationPipeline()
-    print("[ORCHESTRATOR]: Core sub-engines locked and operational. Awaiting token parameters.")        
-            
-            
-        
-    
-    
-     
+    print("[ORCHESTRATOR]: Core sub-engines locked and operational. Awaiting token parameters.")
+
     

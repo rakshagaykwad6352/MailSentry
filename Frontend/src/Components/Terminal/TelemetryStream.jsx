@@ -1,43 +1,69 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { Server, Terminal as TerminalIcon, RefreshCw } from 'lucide-react';
+import { Server, Terminal, ShieldAlert } from 'lucide-react';
 
-export default function TelemetryStream() {
-  // Pull state elements matching the architecture metrics
-  const { analysisResult, loading } = useSelector((state) => state.auth);
+export default function TerminalLogs() {
+  const { analysisResult, loading, error } = useSelector((state) => state.auth);
+
+  // Computed state indicators based on your Day 2 workflow rules
+  const isIdle = !analysisResult && !loading && !error;
+  const isLoading = loading;
+  const showResults = !loading && analysisResult;
 
   return (
-    <div className="lg:col-span-2 bg-slate-850 p-6 rounded-xl border border-slate-800 min-h-112.5 flex flex-col">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+    <div className="bg-slate-950 rounded-xl p-6 border border-slate-800 font-mono text-xs text-emerald-400 shadow-inner min-h-95 flex flex-col justify-between">
+      {/* Console Top Indicator bar */}
+      <div className="flex items-center justify-between border-b border-slate-900 pb-3 mb-4 text-slate-500">
         <div className="flex items-center gap-2">
-          <Server className="h-5 w-5 text-sky-400" />
-          <h2 className="text-lg font-semibold text-slate-200">Asynchronous Telemetry Stream</h2>
+          <Server className="h-4 w-4 text-sky-400" />
+          <span>SECURE SEC_SHELL // TRANSMISSION_LOGS</span>
         </div>
-        <TerminalIcon className="h-4 w-4 text-slate-500" />
+        <Terminal className="h-4 w-4" />
       </div>
 
-      {!analysisResult && !loading && (
-        <div className="flex-1 flex flex-col items-center justify-center text-slate-500 text-sm space-y-1">
-          <p>System Engine Status: IDLE</p>
-          <p className="text-xs text-slate-600">Awaiting user context injection routing variables.</p>
-        </div>
-      )}
+      {/* Dynamic Main Logs Frame */}
+      <div className="flex-1 overflow-y-auto space-y-2">
+        {isIdle && (
+          <div className="text-slate-600 animate-pulse py-12 text-center">
+            [SYSTEM IDLE]: Awaiting client identity payload transmission authorization vector...
+          </div>
+        )}
 
-      {loading && (
-        <div className="flex-1 flex flex-col items-center justify-center text-sky-400 text-sm space-y-3">
-          <RefreshCw className="h-6 w-6 animate-spin" />
-          <p className="animate-pulse tracking-wide font-medium">Resolving Remote MX Zones & Classifying Token Headers...</p>
-        </div>
-      )}
+        {isLoading && (
+          <div className="space-y-3 py-6">
+            <p className="text-sky-400 animate-pulse"> INGESTING INBOUND SECURITY SIGNATURE TRANSFERS...</p>
+            <p className="text-slate-500 font-sans pl-4"> Request directed to upstream API gateway context...</p>
+            <p className="text-emerald-500/70 animate-pulse pl-4 font-mono"> Parsing Gmail message headers, linguistic risk engines, and network zones...</p>
+          </div>
+        )}
 
-      {analysisResult && (
-        <div className="flex-1 flex flex-col">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Immutable JSON Log Document:</span>
-          <pre className="flex-1 bg-slate-950 p-4 rounded-lg border border-slate-800 text-emerald-400 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed shadow-inner">
-            {JSON.stringify(analysisResult, null, 2)}
-          </pre>
-        </div>
-      )}
+        {error && (
+          <div className="text-rose-400 bg-rose-950/20 border border-rose-900/50 p-4 rounded-lg flex items-start gap-3 font-sans">
+            <ShieldAlert className="h-5 w-5 shrink-0 text-rose-500" />
+            <div>
+              <p className="font-bold">SYSTEM THREAD CRASH DETECTED</p>
+              <p className="font-mono text-xs mt-1 text-rose-300/90">{error}</p>
+            </div>
+          </div>
+        )}
+
+        {showResults && (
+          <div className="space-y-4">
+            <div className="text-emerald-500 font-bold border-b border-emerald-950 pb-2">
+               PIPELINE INTEGRATION SEQUENCE COMPLETED SUCCESSFULLY
+            </div>
+            <pre className="whitespace-pre-wrap break-all leading-relaxed bg-slate-900/50 p-3 rounded border border-slate-900 shadow-inner text-emerald-300">
+              {JSON.stringify(analysisResult, null, 2)}
+            </pre>
+          </div>
+        )}
+      </div>
+
+      {/* Static Footer Status Bar */}
+      <div className="border-t border-slate-900 pt-3 mt-4 flex items-center justify-between text-slate-600 text-[10px]">
+        <span>NODE ID: GATEWAY_5173</span>
+        <span>STATUS: {loading ? "COMPUTING" : "READY"}</span>
+      </div>
     </div>
   );
 }

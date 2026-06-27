@@ -20,7 +20,6 @@ export default function AuthCard() {
 
   const triggerAnalysis = () => {
     if (!token) return;
-    // Dispatching the AsyncThunk directly passing the acquired token context
     dispatch(executeLivePipeline(token));
   };
 
@@ -32,7 +31,7 @@ export default function AuthCard() {
       </div>
 
       {!token ? (
-        <button 
+        <button
           onClick={() => login()}
           className="w-full py-3 px-4 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold rounded-lg shadow-md transition-all cursor-pointer text-sm tracking-wide"
         >
@@ -44,8 +43,8 @@ export default function AuthCard() {
             <CheckCircle className="h-4 w-4 shrink-0" />
             <span className="font-medium">Handshake Verified</span>
           </div>
-          
-          <button 
+
+          <button
             onClick={triggerAnalysis}
             disabled={loading}
             className={`w-full py-3 px-4 text-white font-semibold rounded-lg text-sm tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer ${
