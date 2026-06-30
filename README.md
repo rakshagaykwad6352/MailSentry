@@ -52,8 +52,10 @@ Follow these commands to deploy the local execution environment inside your mach
 ```bash
 git clone [https://github.com/rakshagaykwad6352/MailSentry.git](https://github.com/rakshagaykwad6352/MailSentry.git)
 cd MailSentry/Backend
-2. Configure Your Isolated Python Environment
-Bash
+```
+
+### 2. Configure Your Isolated Python Environment
+```bash
 python -m venv .venv
 
 # On Linux/macOS:
@@ -61,27 +63,38 @@ source .venv/bin/activate
 
 # On Windows:
 .venv\Scripts\activate
-3. Inject Core System Dependencies
-Bash
-pip install fastapi uvicorn pydantic dnspython scikit-learn google-auth google-api-python-client numpy scipy
-4. Ignite the Live ASGI Production Server
-Bash
-uvicorn main:app --host 0.0.0.0 --port 10000 --reload
-💡 Developer Note: Once the server finishes booting up, you can review the fully interactive, auto-generated OpenAPI backend playground documentation directly via your browser at: http://localhost:10000/docs
+```
 
-📡 Live Production API Specification
-POST /api/analyze-live
+### 3. Inject Core System Dependencies
+```bash
+pip install fastapi uvicorn pydantic dnspython scikit-learn google-auth google-api-python-client numpy scipy
+```
+
+### 4. Ignite the Live ASGI Production Server
+```bash
+uvicorn main:app --host 0.0.0.0 --port 10000 --reload
+```
+
+> 💡 **Developer Note:** Once the server finishes booting up, you can review the fully interactive, auto-generated OpenAPI backend playground documentation directly via your browser at: `http://localhost:10000/docs`
+
+---
+
+## 📡 Live Production API Specification
+
+### `POST /api/analyze-live`
 Processes temporary user access authorization keys to safely loop through real-time inbox text blocks for modeling evaluations.
 
-📤 Required Input Payload Format
-Headers: Content-Type: application/json
+#### 📤 Required Input Payload Format
+* **Headers:** `Content-Type: application/json`
 
-JSON
+```json
 {
   "access_token": "ya29.a0AfH6SM..."
 }
-📥 Structural Success Response Example (200 OK)
-JSON
+```
+
+#### 📥 Structural Success Response Example (`200 OK`)
+```json
 {
   "status": "success",
   "analyzed_count": 12,
@@ -92,10 +105,12 @@ JSON
     "processing_time_ms": 142
   }
 }
-❌ Error Payload Mapping Layout (422 Unprocessable Content)
+```
+
+#### ❌ Error Payload Mapping Layout (`422 Unprocessable Content`)
 Returned if an invalid payload structure is submitted, or if the server environment is missing foundational library connections.
 
-JSON
+```json
 {
   "detail": [
     {
@@ -105,5 +120,12 @@ JSON
     }
   ]
 }
+```
+
+---
+
+## 🛡️ Zero-Trust Security & CORS Policy
+
+The system maintains absolute zero-trust network integrity by utilizing temporary runtime tokens rather than reading or caching direct Google user password hashes. Cross-origin network requests are locked down using hardcoded `CORSMiddleware` parameters, validating data communication channels securely while completely blocking unauthorized external network injection points.
 🛡️ Zero-Trust Security & CORS Policy
 The system maintains absolute zero-trust network integrity by utilizing temporary runtime tokens rather than reading or caching direct Google user password hashes. Cross-origin network requests are locked down using hardcoded CORSMiddleware parameters, validating data communication channels securely while completely blocking unauthorized external network injection points.
