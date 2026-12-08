@@ -12,6 +12,19 @@ const CHART_PALETTE = {
   rose: { fill: 'rgba(244, 63, 94, 0.22)', border: '#f43f5e', point: '#fb7185' },
 };
 
+function scoreSpf(dns) {
+  if (!dns.spf_string) return 0;
+  if (dns.spf_policy === 'allow_all') return 20;
+  if (dns.spf_policy === 'neutral') return 50;
+  return 100;
+}
+
+function scoreDmarc(dns) {
+  if (!dns.dmarc_string) return 0;
+  if (dns.dmarc_policy === 'none' || dns.dmarc_policy === 'unspecified') return 50;
+  return 100;
+}
+
 export default function ThreatChart() {
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
@@ -30,8 +43,8 @@ export default function ThreatChart() {
     const mlRisk = Math.min(Math.max(Number(vectors.linguistic_ml_risk || 0), 0), 1);
     const linguisticSafety = Math.round((1 - mlRisk) * 100);
     const mxStatus = dns.has_valid_mx ? 100 : 0;
-    const spfStatus = dns.spf_string ? 100 : 0;
-    const dmarcStatus = dns.dmarc_string ? 100 : 0;
+    const spfStatus = scoreSpf(dns);
+    const dmarcStatus = scoreDmarc(dns);
     const dkimStatus = vectors.dkim_present ? 100 : 0;
 
     chartRef.current = new Chart(ctx, {
@@ -59,7 +72,13 @@ export default function ThreatChart() {
             callbacks: {
               label: (context) => {
                 if (context.dataIndex === 0) {
-                  return `Linguistic Safety: ${context.raw}% (ML Risk: ${Math.round(mlRisk * 100)}%)`;
+                  return `Linguistic Safety: ${context.raw}% (NLP Risk: ${Math.round(mlRisk * 100)}%)`;
+                }
+                if (context.dataIndex === 2 && dns.spf_policy) {
+                  return `SPF Validation: ${context.raw}% (${dns.spf_policy})`;
+                }
+                if (context.dataIndex === 3 && dns.dmarc_policy) {
+                  return `DMARC Policy: ${context.raw}% (p=${dns.dmarc_policy})`;
                 }
                 return `${context.label}: ${context.raw === 100 ? 'VERIFIED (100%)' : 'MISSING / UNVERIFIED (0%)'}`;
               },

@@ -4,6 +4,9 @@ import PipelineServices from "../Services/authServices.js";
 const initialState = {
     token: null,
     analysisResult: null,
+    recentMessages: [],
+    messagesLoading: false,
+    selectedMessageId: null,
     loading: false,
     error: null,
     success: false,
@@ -11,9 +14,11 @@ const initialState = {
 
 export const executeLivePipeline = createAsyncThunk(
     "pipeline/executeLivePipeline",
-    async (token, thunkAPI) => {
+    async (arg, thunkAPI) => {
+        const token = typeof arg === "string" ? arg : arg?.token;
+        const messageId = typeof arg === "object" ? arg?.messageId || null : null;
         try {
-            const response = await PipelineServices.analyzeLivePipeline(token);
+            const response = await PipelineServices.analyzeLivePipeline(token, messageId);
             return response;
         } catch (error) {
             const isTimeout = error.code === "ECONNABORTED" || !error.response;
@@ -24,6 +29,20 @@ export const executeLivePipeline = createAsyncThunk(
                 status: error.response?.status,
                 message: error.response?.data?.detail || error.response?.data?.message || fallbackMessage,
             });
+        }
+    }
+);
+
+export const loadRecentMessages = createAsyncThunk(
+    "pipeline/loadRecentMessages",
+    async (token, thunkAPI) => {
+        try {
+            const response = await PipelineServices.fetchRecentMessages(token, 10);
+            return response.messages || [];
+        } catch (error) {
+            return thunkAPI.rejectWithValue(
+                error.response?.data?.detail || "Unable to load inbox list"
+            );
         }
     }
 );
@@ -47,6 +66,9 @@ const AuthSlice = createSlice({
         clearAuthSession: (state) => {
             state.token = null;
             state.analysisResult = null;
+            state.recentMessages = [];
+            state.messagesLoading = false;
+            state.selectedMessageId = null;
             state.loading = false;
             state.error = null;
             state.success = false;
@@ -54,20 +76,37 @@ const AuthSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
-            .addCase(executeLivePipeline.pending, (state) => {
+            .addCase(executeLivePipeline.pending, (state, action) => {
                 state.loading = true;
                 state.error = null;
+                if (typeof action.meta.arg === "object" && action.meta.arg?.messageId) {
+                    state.selectedMessageId = action.meta.arg.messageId;
+                }
             })
             .addCase(executeLivePipeline.fulfilled, (state, action) => {
                 state.loading = false;
                 state.success = true;
-                state.analysisResult = action.payload.data || action.payload;
+                const result = action.payload.data || action.payload;
+                state.analysisResult = result;
+                if (result?.email_metadata?.id) {
+                    state.selectedMessageId = result.email_metadata.id;
+                }
             })
             .addCase(executeLivePipeline.rejected, (state, action) => {
                 state.loading = false;
                 const msg = action.payload?.message || action.payload;
                 state.error = Array.isArray(msg) ? msg.join(", ") : msg;
                 state.success = false;
+            })
+            .addCase(loadRecentMessages.pending, (state) => {
+                state.messagesLoading = true;
+            })
+            .addCase(loadRecentMessages.fulfilled, (state, action) => {
+                state.messagesLoading = false;
+                state.recentMessages = action.payload;
+            })
+            .addCase(loadRecentMessages.rejected, (state) => {
+                state.messagesLoading = false;
             });
     },
 });

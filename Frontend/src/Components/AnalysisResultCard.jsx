@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Mail, Globe, Lock, KeyRound, AlertOctagon, Cpu } from 'lucide-react';
+import { Shield, Mail, Globe, Lock, KeyRound, AlertOctagon, Cpu, Link2, Paperclip } from 'lucide-react';
 import { evaluateSecurityPosture } from '../utils/securityEvaluation.js';
 
 const RISK_TEXT_TONE = {
@@ -7,6 +7,28 @@ const RISK_TEXT_TONE = {
   sky: 'text-cyber-sky',
   amber: 'text-amber-400',
   rose: 'text-rose-400',
+};
+
+const SIGNAL_LABELS = {
+  brand_display_name_spoofing: 'Brand Display-Name Spoofing',
+  display_name_embedded_email: 'Embedded Email in Display Name',
+  lookalike_sender_domain: 'Lookalike / Typosquat Domain',
+  punycode_sender_domain: 'Punycode Sender Domain (xn--)',
+  homoglyph_sender_domain: 'Unicode Homoglyph Domain',
+  suspicious_sender_tld: 'High-Risk Sender TLD',
+  anchor_href_domain_mismatch: 'Link Text vs. Href Mismatch',
+  executable_or_data_uri: 'Executable / Data URI Link',
+  open_redirect_url: 'Open-Redirect Link Pattern',
+  ip_literal_url: 'Raw IP Address URL',
+  credential_at_symbol_in_url: 'Credential @ Trick in URL',
+  punycode_idn_url: 'Punycode Link Domain',
+  url_shortener_detected: 'URL Shortener Detected',
+  suspicious_link_tld: 'High-Risk Link TLD',
+  zero_width_obfuscation: 'Zero-Width Unicode Obfuscation',
+  double_extension_attachment: 'Double-Extension Attachment',
+  risky_attachment: 'Risky Attachment Type',
+  multi_urgency_pressure: 'Urgency / Pressure Language',
+  high_link_density: 'High Link Count',
 };
 
 export default function AnalysisResultCard({ data }) {
@@ -17,6 +39,7 @@ export default function AnalysisResultCard({ data }) {
   const posture = evaluateSecurityPosture(data);
   const mlSignals = Array.isArray(vectors.ml_signals) ? vectors.ml_signals : [];
   const headerAnomalies = Array.isArray(vectors.header_anomalies) ? vectors.header_anomalies : [];
+  const attachmentNames = Array.isArray(meta.attachment_names) ? meta.attachment_names : [];
   const authResults = vectors.auth_results || {};
 
   const StatusBadge = ({ active, warn }) => (
@@ -40,9 +63,17 @@ export default function AnalysisResultCard({ data }) {
           <Shield className="w-5 h-5 text-cyber-sky" />
           ANALYSIS SUMMARY
         </h3>
-        <span className="font-mono text-[10px] text-neutral-500 bg-[#050505] border border-[#1f1f1f] px-2.5 py-1 rounded self-start sm:self-auto">
-          MODEL: {vectors.ml_model || 'tfidf_multinomial_nb'}
-        </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-mono text-[10px] text-neutral-400 bg-[#050505] border border-[#1f1f1f] px-2.5 py-1 rounded inline-flex items-center gap-1">
+            <Link2 className="w-3 h-3 text-cyber-sky" /> {meta.links_count ?? 0} LINKS
+          </span>
+          <span className="font-mono text-[10px] text-neutral-400 bg-[#050505] border border-[#1f1f1f] px-2.5 py-1 rounded inline-flex items-center gap-1">
+            <Paperclip className="w-3 h-3 text-cyber-emerald" /> {meta.attachments_count ?? 0} FILES
+          </span>
+          <span className="font-mono text-[10px] text-neutral-500 bg-[#050505] border border-[#1f1f1f] px-2.5 py-1 rounded">
+            {vectors.ml_model || 'tfidf_multinomial_nb'}
+          </span>
+        </div>
       </div>
 
       {/* Email Context Grid */}
@@ -133,7 +164,7 @@ export default function AnalysisResultCard({ data }) {
                 key={sig}
                 className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded bg-rose-500/10 border border-rose-500/30 text-rose-300"
               >
-                <Cpu className="w-3 h-3" /> {sig}
+                <Cpu className="w-3 h-3" /> {SIGNAL_LABELS[sig] || sig}
               </span>
             ))}
             {headerAnomalies.map((anom) => (
@@ -145,6 +176,11 @@ export default function AnalysisResultCard({ data }) {
               </span>
             ))}
           </div>
+          {attachmentNames.length > 0 && (
+            <p className="font-mono text-[11px] text-neutral-400 pt-1">
+              Attachments: {attachmentNames.join(', ')}
+            </p>
+          )}
         </div>
       )}
 

@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { animate } from 'animejs';
+import { Inbox, RefreshCw } from 'lucide-react';
 import AuthCard from '../Components/Auth/AuthCard.jsx';
 import ThreatChart from '../Components/ThreatChart.jsx';
 import AnalysisResultCard from '../Components/AnalysisResultCard.jsx';
 import { evaluateSecurityPosture } from '../utils/securityEvaluation.js';
+import { executeLivePipeline, loadRecentMessages } from '../Slice/authSlice.js';
 
 const TONE_STYLES = {
   emerald: {
@@ -34,11 +36,31 @@ const TONE_STYLES = {
 };
 
 export default function Dashboard() {
+  const dispatch = useDispatch();
   const viewRef = useRef(null);
-  const { success, analysisResult } = useSelector((state) => state.auth);
+  const loadedTokenRef = useRef(null);
+  const {
+    token,
+    success,
+    loading,
+    analysisResult,
+    recentMessages,
+    messagesLoading,
+    selectedMessageId,
+  } = useSelector((state) => state.auth);
   const hasAnalysis = Boolean(success && analysisResult);
   const posture = hasAnalysis ? evaluateSecurityPosture(analysisResult) : null;
   const toneStyle = posture ? TONE_STYLES[posture.tone] : TONE_STYLES.emerald;
+
+  useEffect(() => {
+    if (token && loadedTokenRef.current !== token) {
+      loadedTokenRef.current = token;
+      dispatch(loadRecentMessages(token));
+    }
+    if (!token) {
+      loadedTokenRef.current = null;
+    }
+  }, [token, dispatch]);
 
   useEffect(() => {
     if (!viewRef.current) return;
@@ -86,9 +108,69 @@ export default function Dashboard() {
         {/* Left Column: Authentication Handshake Gate */}
         <div className="lg:col-span-4 flex flex-col gap-4">
           <AuthCard />
+
+          {token && (
+            <div className="border border-[#1f1f1f] bg-[#0a0a0a]/90 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-[#181818] pb-2.5">
+                <div className="flex items-center gap-2 text-xs font-mono font-bold text-white uppercase tracking-wider">
+                  <Inbox className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Recent Inbox (1-Click Scan)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dispatch(loadRecentMessages(token))}
+                  disabled={messagesLoading}
+                  title="Refresh recent inbox"
+                  className="text-neutral-400 hover:text-sky-400 p-1 rounded cursor-pointer disabled:opacity-40"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${messagesLoading ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+
+              {messagesLoading && recentMessages.length === 0 ? (
+                <p className="font-mono text-[11px] text-neutral-500 py-3 text-center">
+                  Loading recent inbox messages...
+                </p>
+              ) : recentMessages.length === 0 ? (
+                <p className="font-mono text-[11px] text-neutral-500 py-3 text-center">
+                  No recent inbox messages loaded yet.
+                </p>
+              ) : (
+                <div className="max-h-72 overflow-y-auto custom-scroll space-y-2 pr-1">
+                  {recentMessages.map((msg) => {
+                    const isSelected = selectedMessageId === msg.id;
+                    return (
+                      <button
+                        key={msg.id}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => dispatch(executeLivePipeline({ token, messageId: msg.id }))}
+                        className={`w-full text-left p-2.5 rounded-lg border transition-all cursor-pointer disabled:opacity-60 ${
+                          isSelected
+                            ? 'border-sky-400/60 bg-sky-400/10'
+                            : 'border-[#181818] bg-[#060606] hover:border-neutral-600'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] text-sky-400 truncate">
+                            {msg.parsed_domain || msg.sender_raw || 'Unknown sender'}
+                          </span>
+                          {isSelected && (
+                            <span className="font-mono text-[9px] text-emerald-400 shrink-0">ACTIVE</span>
+                          )}
+                        </div>
+                        <p className="text-xs font-medium text-white truncate mt-0.5">{msg.subject}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="border border-[#1f1f1f] bg-[#0a0a0a]/60 p-4 rounded-xl font-mono text-[11px] text-neutral-400 leading-relaxed">
             <span className="text-neutral-200 font-bold block mb-1 uppercase">Security Assistance</span>
-            Authorize via Google OAuth above to inspect the latest inbox email headers, DNS records (MX, SPF, DMARC), and NLP risk posture.
+            Authorize via Google OAuth above to automatically inspect your latest email—or click any message in your Recent Inbox list to scan it immediately.
           </div>
         </div>
 

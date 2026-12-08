@@ -19,6 +19,26 @@ except ImportError:
 class AnalyzeLiveRequest(BaseModel):
     token: Optional[str] = Field(default=None, description="Transient OAuth access token.")
     access_token: Optional[str] = Field(default=None, description="Alias for transient OAuth access token.")
+    message_id: Optional[str] = Field(default=None, description="Optional Gmail message ID to analyze.")
+
+
+class ListMessagesRequest(BaseModel):
+    token: Optional[str] = Field(default=None, description="Transient OAuth access token.")
+    access_token: Optional[str] = Field(default=None, description="Alias for transient OAuth access token.")
+    max_results: int = Field(default=10, ge=1, le=15)
+
+
+class MessageSummarySchema(BaseModel):
+    id: str
+    sender_raw: str
+    parsed_domain: str
+    subject: str
+    date: str
+    snippet: str
+
+
+class ListMessagesResponseSchema(BaseModel):
+    messages: List[MessageSummarySchema] = Field(default_factory=list)
 
 
 class DNSInfrastructureSchema(BaseModel):
@@ -38,6 +58,9 @@ class EmailMetadataSchema(BaseModel):
     subject_line: str
     reply_to_domain: Optional[str] = None
     return_path_domain: Optional[str] = None
+    links_count: int = 0
+    attachments_count: int = 0
+    attachment_names: List[str] = Field(default_factory=list)
 
 
 class SecurityVectorsSchema(BaseModel):
@@ -61,7 +84,7 @@ class PipelineResponseSchema(BaseModel):
 # ==========================================
 app = FastAPI(
     title="Decoupled Microservice Aggregator Gateway",
-    version="1.1.0",
+    version="1.2.0",
     description="Non-blocking ingestion gateway for live Gmail, NLP ML, and DNS telemetry.",
 )
 
@@ -87,6 +110,16 @@ app.add_middleware(
 orchestrator_pipeline = ProductionOrchestrationPipeline()
 
 
+def _extract_valid_token(token: Optional[str], access_token: Optional[str]) -> str:
+    value = str(access_token or token or "").strip()
+    if not value or len(value) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A valid non-empty authentication token signature is required.",
+        )
+    return value
+
+
 # ==========================================
 # 3. ROUTING SYSTEMS & ENDPOINTS
 # ==========================================
@@ -101,6 +134,36 @@ async def system_heartbeat_verification() -> Dict[str, str]:
 
 
 @app.post(
+    "/api/messages",
+    response_model=ListMessagesResponseSchema,
+    status_code=status.HTTP_200_OK,
+)
+async def list_recent_inbox_messages(payload: ListMessagesRequest) -> Dict[str, Any]:
+    """Fetches recent inbox message metadata so the UI can allow 1-click scanning of any message."""
+    access_token_value = _extract_valid_token(payload.token, payload.access_token)
+
+    try:
+        result = await asyncio.to_thread(
+            orchestrator_pipeline.list_recent_inbox_messages,
+            access_token_value,
+            payload.max_results,
+        )
+        if result.get("error") is not None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=result["error"],
+            )
+        return {"messages": result.get("messages", [])}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Inbox listing gateway exception: {str(exc)}",
+        )
+
+
+@app.post(
     "/api/analyze-live",
     response_model=PipelineResponseSchema,
     status_code=status.HTTP_200_OK,
@@ -110,18 +173,13 @@ async def map_inbound_identity_telemetry(payload: AnalyzeLiveRequest) -> Dict[st
     Ingests OAuth access tokens and executes live Gmail, Linguistic ML,
     and DNS security telemetry inside a non-blocking worker thread.
     """
-    access_token_value = str(payload.access_token or payload.token or "").strip()
-
-    if not access_token_value or len(access_token_value) < 10:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A valid non-empty authentication token signature is required.",
-        )
+    access_token_value = _extract_valid_token(payload.token, payload.access_token)
 
     try:
         analysis_result = await asyncio.to_thread(
             orchestrator_pipeline.execute_live_analysis_cycle,
             access_token_value,
+            payload.message_id,
         )
 
         if analysis_result.get("pipeline_execution_status") == "FAILED":

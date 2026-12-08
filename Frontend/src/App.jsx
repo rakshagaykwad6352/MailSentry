@@ -143,7 +143,7 @@ export default function App() {
           <div className="bg-amber-950/40 border border-amber-600/40 text-amber-200 px-4 py-3.5 rounded-lg mb-6 flex items-center justify-between gap-3 font-mono text-xs backdrop-blur-sm">
             <div className="flex items-center gap-3 min-w-0">
               <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />
-              <p className="font-medium break-words">
+              <p className="font-medium wrap-break-word">
                 <span className="text-amber-400 font-bold uppercase mr-1.5">[Transmission Failure]</span>
                 {renderErrorMessage()}
               </p>
