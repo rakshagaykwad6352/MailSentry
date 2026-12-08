@@ -8,25 +8,33 @@ export default function NetworkHub() {
     const container = mountRef.current;
     if (!container) return;
 
-    let width = container.clientWidth || 300;
-    let height = container.clientHeight || 300;
+    let width = container.clientWidth || 320;
+    let height = container.clientHeight || 320;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, width / height, 1, 1000);
     camera.position.z = 120;
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
 
     const coreGroup = new THREE.Group();
-    coreGroup.position.y = 8;
+    coreGroup.position.y = 4;
     scene.add(coreGroup);
 
     const outerGeo = new THREE.BoxGeometry(40, 40, 40);
     const edgesGeo = new THREE.EdgesGeometry(outerGeo);
-    const outerMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 });
+    const outerMat = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.45,
+    });
     const outerCube = new THREE.LineSegments(edgesGeo, outerMat);
     coreGroup.add(outerCube);
 
@@ -41,11 +49,17 @@ export default function NetworkHub() {
     const innerMesh = new THREE.Mesh(innerGeo, innerMat);
     coreGroup.add(innerMesh);
 
-    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const sphereGeo = new THREE.SphereGeometry(1, 16, 16);
+    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const sphereGeo = new THREE.SphereGeometry(1.15, 16, 16);
     const corners = [
-      [20, 20, 20], [-20, 20, 20], [20, -20, 20], [-20, -20, 20],
-      [20, 20, -20], [-20, 20, -20], [20, -20, -20], [-20, -20, -20],
+      [20, 20, 20],
+      [-20, 20, 20],
+      [20, -20, 20],
+      [-20, -20, 20],
+      [20, 20, -20],
+      [-20, 20, -20],
+      [20, -20, -20],
+      [-20, -20, -20],
     ];
     corners.forEach((pos) => {
       const sphere = new THREE.Mesh(sphereGeo, sphereMat);
@@ -55,8 +69,8 @@ export default function NetworkHub() {
 
     const handleResize = () => {
       if (!container) return;
-      width = container.clientWidth || 300;
-      height = container.clientHeight || 300;
+      width = container.clientWidth || 320;
+      height = container.clientHeight || 320;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);

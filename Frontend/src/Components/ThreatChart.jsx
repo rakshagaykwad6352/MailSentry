@@ -1,7 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
-import { Chart, RadarController, RadialLinearScale, PointElement, LineElement, Filler, Tooltip } from 'chart.js';
-import { evaluateSecurityPosture } from '../utils/securityEvaluation.js';
+import {
+  Chart,
+  RadarController,
+  RadialLinearScale,
+  PointElement,
+  LineElement,
+  Filler,
+  Tooltip,
+} from 'chart.js';
+import { evaluateSecurityPosture, getAuthPillarMetrics } from '../utils/securityEvaluation.js';
 
 Chart.register(RadarController, RadialLinearScale, PointElement, LineElement, Filler, Tooltip);
 
@@ -12,49 +20,46 @@ const CHART_PALETTE = {
   rose: { fill: 'rgba(244, 63, 94, 0.22)', border: '#f43f5e', point: '#fb7185' },
 };
 
-function scoreSpf(dns) {
-  if (!dns.spf_string) return 0;
-  if (dns.spf_policy === 'allow_all') return 20;
-  if (dns.spf_policy === 'neutral') return 50;
-  return 100;
-}
-
-function scoreDmarc(dns) {
-  if (!dns.dmarc_string) return 0;
-  if (dns.dmarc_policy === 'none' || dns.dmarc_policy === 'unspecified') return 50;
-  return 100;
-}
-
-export default function ThreatChart() {
+export default function ThreatChart({ data: overrideData = null }) {
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
-  const { analysisResult } = useSelector((state) => state.auth);
+  const storeResult = useSelector((state) => state.auth.analysisResult);
+  const activeResult = overrideData || storeResult;
 
   useEffect(() => {
     if (!canvasRef.current) return;
     const ctx = canvasRef.current.getContext('2d');
     if (chartRef.current) chartRef.current.destroy();
 
-    const vectors = analysisResult?.security_vectors || {};
+    const vectors = activeResult?.security_vectors || {};
     const dns = vectors.dns_infrastructure || {};
-    const posture = evaluateSecurityPosture(analysisResult);
+    const posture = evaluateSecurityPosture(activeResult);
+    const pillars = getAuthPillarMetrics(activeResult);
     const palette = CHART_PALETTE[posture.tone] || CHART_PALETTE.sky;
 
     const mlRisk = Math.min(Math.max(Number(vectors.linguistic_ml_risk || 0), 0), 1);
     const linguisticSafety = Math.round((1 - mlRisk) * 100);
-    const mxStatus = dns.has_valid_mx ? 100 : 0;
-    const spfStatus = scoreSpf(dns);
-    const dmarcStatus = scoreDmarc(dns);
-    const dkimStatus = vectors.dkim_present ? 100 : 0;
 
     chartRef.current = new Chart(ctx, {
       type: 'radar',
       data: {
-        labels: ['Linguistic Safety', 'MX Stability', 'SPF Validation', 'DMARC Policy', 'DKIM Header'],
+        labels: [
+          'Linguistic Safety',
+          'MX Stability',
+          'SPF Validation',
+          'DMARC Policy',
+          'DKIM Header',
+        ],
         datasets: [
           {
             label: 'Integrity Score (%)',
-            data: [linguisticSafety, mxStatus, spfStatus, dmarcStatus, dkimStatus],
+            data: [
+              linguisticSafety,
+              pillars.mx.strength,
+              pillars.spf.strength,
+              pillars.dmarc.strength,
+              pillars.dkim.strength,
+            ],
             backgroundColor: palette.fill,
             borderColor: palette.border,
             pointBackgroundColor: palette.point,
@@ -69,6 +74,11 @@ export default function ThreatChart() {
         plugins: {
           legend: { display: false },
           tooltip: {
+            backgroundColor: '#0a0a0a',
+            borderColor: '#1f1f1f',
+            borderWidth: 1,
+            titleFont: { family: 'JetBrains Mono', size: 11 },
+            bodyFont: { family: 'JetBrains Mono', size: 11 },
             callbacks: {
               label: (context) => {
                 if (context.dataIndex === 0) {
@@ -80,7 +90,7 @@ export default function ThreatChart() {
                 if (context.dataIndex === 3 && dns.dmarc_policy) {
                   return `DMARC Policy: ${context.raw}% (p=${dns.dmarc_policy})`;
                 }
-                return `${context.label}: ${context.raw === 100 ? 'VERIFIED (100%)' : 'MISSING / UNVERIFIED (0%)'}`;
+                return `${context.label}: ${context.raw}%`;
               },
             },
           },
@@ -101,7 +111,7 @@ export default function ThreatChart() {
     return () => {
       if (chartRef.current) chartRef.current.destroy();
     };
-  }, [analysisResult]);
+  }, [activeResult]);
 
   return (
     <div className="w-full h-75 relative">

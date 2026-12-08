@@ -1,44 +1,55 @@
-import React, { useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { animate } from 'animejs';
-import { Inbox, RefreshCw } from 'lucide-react';
+import {
+  Inbox,
+  RefreshCw,
+  Search,
+  Download,
+  Printer,
+  Link2,
+  Paperclip,
+  Cpu,
+  KeyRound,
+  Mail,
+  Activity,
+} from 'lucide-react';
 import AuthCard from '../Components/Auth/AuthCard.jsx';
-import ThreatChart from '../Components/ThreatChart.jsx';
 import AnalysisResultCard from '../Components/AnalysisResultCard.jsx';
-import { evaluateSecurityPosture } from '../utils/securityEvaluation.js';
-import { executeLivePipeline, loadRecentMessages } from '../Slice/authSlice.js';
+import RiskGauge from '../Components/RiskGauge.jsx';
+import FourPillarMatrix from '../Components/FourPillarMatrix.jsx';
+import { ChartSkeleton } from '../Components/Skeletons.jsx';
+import {
+  TONE_CLASSES,
+  downloadAnalysisJson,
+  evaluateSecurityPosture,
+} from '../utils/securityEvaluation.js';
+import {
+  executeLivePipeline,
+  loadRecentMessages,
+  selectCachedScan,
+} from '../store/authSlice.js';
 
-const TONE_STYLES = {
-  emerald: {
-    container: 'border-emerald-500/30 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.08),transparent)]',
-    tag: 'text-emerald-500/60',
-    icon: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-    level: 'text-emerald-400',
-  },
-  sky: {
-    container: 'border-sky-500/30 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.08),transparent)]',
-    tag: 'text-sky-500/60',
-    icon: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
-    level: 'text-sky-400',
-  },
-  amber: {
-    container: 'border-amber-500/40 bg-[radial-gradient(circle_at_top_left,rgba(245,158,11,0.08),transparent)]',
-    tag: 'text-amber-500/60',
-    icon: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
-    level: 'text-amber-400',
-  },
-  rose: {
-    container: 'border-rose-500/50 bg-[radial-gradient(circle_at_top_left,rgba(244,63,94,0.12),transparent)]',
-    tag: 'text-rose-400/70',
-    icon: 'border-rose-500/40 bg-rose-500/10 text-rose-400',
-    level: 'text-rose-400',
-  },
-};
+const ThreatChart = lazy(() => import('../Components/ThreatChart.jsx'));
+
+function formatRelativeTime(dateStr) {
+  if (!dateStr) return '';
+  const ts = Date.parse(dateStr);
+  if (Number.isNaN(ts)) return dateStr.slice(0, 16);
+  const diffMin = Math.floor((Date.now() - ts) / 60000);
+  if (diffMin < 1) return 'now';
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  return `${Math.floor(diffHr / 24)}d`;
+}
 
 export default function Dashboard() {
   const dispatch = useDispatch();
   const viewRef = useRef(null);
   const loadedTokenRef = useRef(null);
+  const [inboxQuery, setInboxQuery] = useState('');
+
   const {
     token,
     success,
@@ -47,10 +58,30 @@ export default function Dashboard() {
     recentMessages,
     messagesLoading,
     selectedMessageId,
+    scanHistory,
   } = useSelector((state) => state.auth);
+
   const hasAnalysis = Boolean(success && analysisResult);
   const posture = hasAnalysis ? evaluateSecurityPosture(analysisResult) : null;
-  const toneStyle = posture ? TONE_STYLES[posture.tone] : TONE_STYLES.emerald;
+  const tonePalette = posture ? TONE_CLASSES[posture.tone] : TONE_CLASSES.emerald;
+
+  const historyMap = useMemo(() => {
+    const map = new Map();
+    scanHistory.forEach((entry) => {
+      if (entry?.id) map.set(entry.id, entry);
+    });
+    return map;
+  }, [scanHistory]);
+
+  const filteredMessages = useMemo(() => {
+    const q = inboxQuery.trim().toLowerCase();
+    if (!q) return recentMessages;
+    return recentMessages.filter((msg) =>
+      [msg.parsed_domain, msg.sender_raw, msg.subject, msg.snippet]
+        .filter(Boolean)
+        .some((field) => field.toLowerCase().includes(q))
+    );
+  }, [recentMessages, inboxQuery]);
 
   useEffect(() => {
     if (token && loadedTokenRef.current !== token) {
@@ -63,54 +94,91 @@ export default function Dashboard() {
   }, [token, dispatch]);
 
   useEffect(() => {
-    if (!viewRef.current) return;
+    if (!viewRef.current) return undefined;
     const anim = animate(viewRef.current, {
       opacity: [0, 1],
-      translateY: [20, 0],
-      duration: 800,
+      translateY: [14, 0],
+      duration: 650,
       ease: 'outExpo',
     });
     return () => anim?.revert?.();
   }, []);
 
+  const handleSelectMessage = (msgId) => {
+    if (historyMap.has(msgId)) {
+      dispatch(selectCachedScan(msgId));
+      return;
+    }
+    dispatch(executeLivePipeline({ token, messageId: msgId }));
+  };
+
+  const meta = analysisResult?.email_metadata || {};
+
   return (
-    <div ref={viewRef} className="w-full px-2 md:px-8 py-8 max-w-[1600px] mx-auto flex flex-col gap-8">
-      
+    <div ref={viewRef} className="w-full py-6 max-w-[1600px] mx-auto flex flex-col gap-6">
       {/* =====================================================================
-          EXECUTIVE CONTROL HEADER
+          TOP ACTION BAR
           ===================================================================== */}
-      <div className="w-full border-b border-[#1f1f1f] pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+      <div className="w-full border-b border-[#1f1f1f] pb-5 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
         <div>
-          <p className="font-mono text-sky-400 text-xs tracking-widest mb-1 uppercase">/ System Central Operative</p>
-          <h2 className="text-3xl md:text-4xl font-black tracking-tight text-white">COMMAND CENTER</h2>
+          <p className="font-mono text-sky-400 text-xs tracking-widest mb-1 uppercase">
+            / 02 SOC Telemetry Console
+          </p>
+          <h1 className="text-3xl md:text-4xl font-black tracking-tighter text-white">
+            COMMAND CENTER
+          </h1>
         </div>
-        
-        {/* Live System Status Badges */}
-        <div className="flex items-center gap-3 font-mono text-[11px]">
-          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3.5 py-1.5 rounded-lg flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${hasAnalysis ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
-            <span className="text-neutral-400">ENGINE STATUS:</span>
+
+        <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] no-print">
+          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 rounded-lg flex items-center gap-2">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                hasAnalysis ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+              }`}
+            />
+            <span className="text-neutral-500">ENGINE:</span>
             <span className={hasAnalysis ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
-              {hasAnalysis ? 'ACTIVE DISPATCH' : 'STANDBY'}
+              {hasAnalysis ? 'ACTIVE' : 'STANDBY'}
             </span>
           </div>
-          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3.5 py-1.5 rounded-lg text-neutral-400 hidden sm:inline-block">
-            SHIELD LAYER: <span className="text-white">ENFORCED</span>
+
+          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 rounded-lg text-neutral-400">
+            SCOPE: <span className="text-sky-400">GMAIL.READONLY</span>
           </div>
+
+          {hasAnalysis && (
+            <>
+              <button
+                type="button"
+                onClick={() => downloadAnalysisJson(analysisResult)}
+                className="border border-sky-400/40 bg-sky-400/10 text-sky-400 hover:bg-sky-400 hover:text-black px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer uppercase"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export JSON</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="border border-[#1f1f1f] bg-[#0a0a0a] text-neutral-300 hover:text-white hover:border-neutral-600 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer uppercase"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Report</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
       {/* =====================================================================
-          MAIN GRID INTERFACE
+          12-COLUMN SPLIT WORKSPACE (4 / 8)
           ===================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Left Column: Authentication Handshake Gate */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column (4 cols): AuthCard + 1-Click Recent Inbox */}
+        <div className="lg:col-span-4 flex flex-col gap-4 no-print">
           <AuthCard />
 
           {token && (
-            <div className="border border-[#1f1f1f] bg-[#0a0a0a]/90 rounded-xl p-4 space-y-3">
+            <div className="cyber-border bg-[#0a0a0a]/90 backdrop-blur-md rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-[#181818] pb-2.5">
                 <div className="flex items-center gap-2 text-xs font-mono font-bold text-white uppercase tracking-wider">
                   <Inbox className="w-3.5 h-3.5 text-sky-400" />
@@ -127,39 +195,70 @@ export default function Dashboard() {
                 </button>
               </div>
 
+              {/* Search / Filter Input */}
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={inboxQuery}
+                  onChange={(e) => setInboxQuery(e.target.value)}
+                  placeholder="Filter domain or subject..."
+                  className="w-full bg-[#050505] border border-[#1f1f1f] rounded-lg pl-8 pr-3 py-2 text-xs font-mono text-white placeholder:text-neutral-600 focus:outline-none focus:border-sky-400"
+                />
+              </div>
+
               {messagesLoading && recentMessages.length === 0 ? (
-                <p className="font-mono text-[11px] text-neutral-500 py-3 text-center">
-                  Loading recent inbox messages...
-                </p>
-              ) : recentMessages.length === 0 ? (
-                <p className="font-mono text-[11px] text-neutral-500 py-3 text-center">
-                  No recent inbox messages loaded yet.
+                <div className="space-y-2 py-2">
+                  {[1, 2, 3].map((n) => (
+                    <div key={n} className="h-14 rounded-lg bg-[#050505] border border-[#181818] animate-pulse" />
+                  ))}
+                </div>
+              ) : filteredMessages.length === 0 ? (
+                <p className="font-mono text-[11px] text-neutral-500 py-4 text-center">
+                  {recentMessages.length === 0
+                    ? 'No recent inbox messages loaded.'
+                    : 'No inbox messages match your filter.'}
                 </p>
               ) : (
-                <div className="max-h-72 overflow-y-auto custom-scroll space-y-2 pr-1">
-                  {recentMessages.map((msg) => {
+                <div className="max-h-96 overflow-y-auto custom-scroll space-y-2 pr-1">
+                  {filteredMessages.map((msg) => {
                     const isSelected = selectedMessageId === msg.id;
+                    const cached = historyMap.get(msg.id);
+                    const cachedTone = cached ? TONE_CLASSES[cached.tone] : null;
                     return (
                       <button
                         key={msg.id}
                         type="button"
                         disabled={loading}
-                        onClick={() => dispatch(executeLivePipeline({ token, messageId: msg.id }))}
-                        className={`w-full text-left p-2.5 rounded-lg border transition-all cursor-pointer disabled:opacity-60 ${
+                        onClick={() => handleSelectMessage(msg.id)}
+                        className={`w-full text-left p-3 rounded-lg border transition-all cursor-pointer disabled:opacity-60 ${
                           isSelected
-                            ? 'border-sky-400/60 bg-sky-400/10'
-                            : 'border-[#181818] bg-[#060606] hover:border-neutral-600'
+                            ? 'border-sky-400/70 bg-sky-400/10'
+                            : 'border-[#181818] bg-[#050505] hover:border-neutral-700'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] text-sky-400 truncate">
-                            {msg.parsed_domain || msg.sender_raw || 'Unknown sender'}
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#0a0a0a] border border-[#1f1f1f] text-sky-400 truncate max-w-[65%]">
+                            {msg.parsed_domain || msg.sender_raw || 'unknown'}
                           </span>
-                          {isSelected && (
-                            <span className="font-mono text-[9px] text-emerald-400 shrink-0">ACTIVE</span>
-                          )}
+                          <div className="flex items-center gap-2 shrink-0">
+                            {cachedTone && (
+                              <span
+                                className="inline-flex items-center gap-1 font-mono text-[9px] text-neutral-400"
+                                title={`Cached scan: ${cached.riskIndex}% (${cached.threatLevel})`}
+                              >
+                                <span className={`w-2 h-2 rounded-full ${cachedTone.dot}`} />
+                                {cached.riskIndex}%
+                              </span>
+                            )}
+                            <span className="font-mono text-[10px] text-neutral-500">
+                              {formatRelativeTime(msg.date)}
+                            </span>
+                          </div>
                         </div>
-                        <p className="text-xs font-medium text-white truncate mt-0.5">{msg.subject}</p>
+                        <p className="text-xs font-medium text-white truncate mt-1.5">
+                          {msg.subject || '(No subject)'}
+                        </p>
                       </button>
                     );
                   })}
@@ -167,121 +266,164 @@ export default function Dashboard() {
               )}
             </div>
           )}
-
-          <div className="border border-[#1f1f1f] bg-[#0a0a0a]/60 p-4 rounded-xl font-mono text-[11px] text-neutral-400 leading-relaxed">
-            <span className="text-neutral-200 font-bold block mb-1 uppercase">Security Assistance</span>
-            Authorize via Google OAuth above to automatically inspect your latest email—or click any message in your Recent Inbox list to scan it immediately.
-          </div>
         </div>
 
-        {/* Right Column: Visual Feedback Layer */}
-        <div className="lg:col-span-8 flex flex-col gap-6 w-full">
+        {/* Right Column (8 cols): Telemetry Output or Onboarding Schematic */}
+        <div className="lg:col-span-8 flex flex-col gap-5 w-full">
           {hasAnalysis && posture ? (
             <>
-              {/* Dynamic Executive Security Posture Banner */}
-              <div className={`w-full border ${toneStyle.container} p-6 rounded-xl relative overflow-hidden group`}>
-                <div className={`hidden sm:block absolute top-0 right-0 p-3.5 font-mono text-[9px] ${toneStyle.tag} select-none`}>
-                  {posture.statusTag}
+              {/* 1. Executive Posture Banner + Animated SVG Risk Gauge */}
+              <div
+                className={`border ${tonePalette.border} bg-[#0a0a0a]/90 backdrop-blur-md rounded-xl p-5 md:p-6 flex flex-col sm:flex-row items-center gap-6`}
+              >
+                <RiskGauge
+                  riskIndex={posture.riskIndex}
+                  tone={posture.tone}
+                  threatLevel={posture.threatLevel}
+                />
+
+                <div className="flex-1 min-w-0 text-center sm:text-left space-y-3">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
+                    <span
+                      className={`font-mono text-[10px] font-bold px-2.5 py-0.5 rounded border ${tonePalette.border} ${tonePalette.bg} ${tonePalette.text} uppercase`}
+                    >
+                      {posture.threatLevel} THREAT POSTURE
+                    </span>
+                    <span className="font-mono text-[10px] text-neutral-500">
+                      {posture.statusTag}
+                    </span>
+                  </div>
+
+                  <h2 className="text-xl md:text-2xl font-black tracking-tight text-white">
+                    {posture.headline}
+                  </h2>
+
+                  <p className="font-mono text-xs text-neutral-300 leading-relaxed">
+                    {posture.summary}
+                  </p>
+
+                  {/* Quick Pill Counters */}
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 font-mono text-[11px]">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#050505] border border-[#181818] text-neutral-300">
+                      <Link2 className="w-3 h-3 text-sky-400" />
+                      LINKS: <strong className="text-white">{meta.links_count ?? 0}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#050505] border border-[#181818] text-neutral-300">
+                      <Paperclip className="w-3 h-3 text-emerald-400" />
+                      ATTACHMENTS:{' '}
+                      <strong className="text-white">{meta.attachments_count ?? 0}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#050505] border border-[#181818] text-neutral-300">
+                      <Cpu className="w-3 h-3 text-sky-400" />
+                      ML RISK: <strong className={tonePalette.text}>{posture.mlPercent}%</strong>
+                    </span>
+                  </div>
                 </div>
-                
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-                  <div className="flex items-start gap-4">
-                    <div className={`w-12 h-12 rounded-lg border ${toneStyle.icon} flex items-center justify-center text-xl shrink-0`}>
-                      {posture.icon}
-                    </div>
+              </div>
+
+              {/* 2. Side-by-Side Visual Telemetry Grid */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
+                {/* Left: 5-Axis Radar Chart */}
+                <div className="cyber-border bg-[#0a0a0a]/90 backdrop-blur-md rounded-xl p-5 flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between border-b border-[#181818] pb-3">
                     <div>
-                      <h4 className="text-lg font-bold text-white tracking-tight uppercase">
-                        {posture.headline}
-                      </h4>
-                      <p className="font-mono text-xs text-neutral-300 mt-1 max-w-xl leading-relaxed">
-                        {posture.summary}
+                      <h3 className="text-base font-bold text-white tracking-tight uppercase">
+                        5-Axis Integrity Radar
+                      </h3>
+                      <p className="font-mono text-[11px] text-neutral-500">
+                        Higher radius indicates stronger posture
                       </p>
                     </div>
+                    <span className="font-mono text-[10px] bg-sky-400/10 text-sky-400 border border-sky-400/30 px-2 py-0.5 rounded">
+                      LIVE RADAR
+                    </span>
                   </div>
 
-                  {/* High-Level Non-Technical Summary Numbers */}
-                  <div className="grid grid-cols-2 gap-4 border-t md:border-t-0 md:border-l border-[#1f1f1f] pt-4 md:pt-0 md:pl-6 shrink-0 min-w-45">
-                    <div>
-                      <span className="block font-mono text-[10px] text-neutral-500">THREAT LEVEL</span>
-                      <span className={`text-xl font-black font-mono ${toneStyle.level} uppercase tracking-tight`}>
-                        {posture.threatLevel}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block font-mono text-[10px] text-neutral-500">RISK INDEX</span>
-                      <span className="text-xl font-black font-mono text-white tracking-tight">
-                        {posture.riskIndex}%
-                      </span>
-                    </div>
+                  <div className="bg-[#050505] border border-[#181818] rounded-lg p-3">
+                    <Suspense fallback={<ChartSkeleton />}>
+                      <ThreatChart />
+                    </Suspense>
                   </div>
                 </div>
+
+                {/* Right: 4-Pillar Auth Matrix */}
+                <FourPillarMatrix data={analysisResult} />
               </div>
 
-              {/* Context-Aware Analysis Results */}
-              <div className="transition-all duration-500 transform translate-y-0">
-                <AnalysisResultCard data={analysisResult} />
-              </div>
-              
-              {/* Visual Analytics Block */}
-              <div className="border border-[#1f1f1f] bg-[#0a0a0a]/90 p-6 md:p-8 relative overflow-hidden group rounded-xl">
-                <div className="absolute top-0 left-0 w-full h-px bg-linear-to-r from-transparent via-sky-500/40 to-transparent"></div>
-                
-                <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#161616] pb-4">
-                  <div>
-                    <h3 className="text-xl font-bold text-white tracking-tight">VECTOR SYNTHESIS</h3>
-                    <p className="font-mono text-xs text-neutral-400 mt-0.5">
-                      Multi-axis integrity map across NLP safety, MX, SPF, DMARC, and DKIM signals (higher = healthier).
-                    </p>
-                  </div>
-                  <span className="font-mono text-[10px] bg-sky-500/10 text-sky-400 border border-sky-500/20 px-2.5 py-1 rounded-md self-start sm:self-center">
-                    LIVE RADAR
-                  </span>
-                </div>
-
-                <div className="w-full bg-[#050505] p-4 rounded-lg border border-[#161616]">
-                  <ThreatChart />
-                </div>
-              </div>
+              {/* 3. Tabbed Deep-Dive Inspector */}
+              <AnalysisResultCard data={analysisResult} />
             </>
           ) : (
-            /* Onboarding Gateway State (Before Pipeline is Active) */
-            <div className="w-full min-h-115 border border-[#1f1f1f] border-dashed bg-[#070707]/70 backdrop-blur-xs rounded-xl p-8 flex flex-col justify-center items-center text-center relative overflow-hidden group">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.03)_0%,transparent_70%)]"></div>
-              
-              <div className="relative z-10 max-w-md mx-auto flex flex-col items-center">
-                <div className="w-16 h-16 border border-[#1f1f1f] rounded-full flex items-center justify-center bg-[#050505] text-neutral-600 font-mono text-xl mb-6 shadow-xl group-hover:border-sky-500/50 transition-colors duration-500">
-                  📡
+            /* Idle State: Interactive 3-Step Visual Onboarding Schematic */
+            <div className="w-full border border-dashed border-[#1f1f1f] bg-[#0a0a0a]/80 backdrop-blur-md rounded-xl p-8 md:p-10 flex flex-col justify-center items-center text-center gap-8 min-h-110">
+              <div className="space-y-2 max-w-md">
+                <div className="w-12 h-12 rounded-xl border border-sky-400/40 bg-sky-400/10 flex items-center justify-center text-sky-400 mx-auto mb-4">
+                  <Activity className="w-6 h-6" />
                 </div>
-
-                <h4 className="text-lg font-bold text-white tracking-tight uppercase mb-2">
-                  Awaiting Pipeline Integration
-                </h4>
-                
-                <p className="font-mono text-xs text-neutral-500 leading-relaxed mb-8">
-                  The matrix is currently safe and offline. Authenticate using your security key wrapper on the left to securely stream live ecosystem calculations here.
+                <h2 className="text-xl font-black tracking-tight text-white uppercase">
+                  Awaiting Telemetry Session
+                </h2>
+                <p className="font-mono text-xs text-neutral-400">
+                  Connect Google OAuth on the left to auto-scan your latest message and unlock 1-click inbox switching.
                 </p>
+              </div>
 
-                {/* Micro-Step Flow Diagram */}
-                <div className="w-full grid grid-cols-3 gap-2 font-mono text-[10px] text-neutral-600 border-t border-[#151515] pt-6">
-                  <div className="flex flex-col items-center">
-                    <span className="text-neutral-400 font-bold block mb-1">STEP 01</span>
-                    <span>LINK IDENTITY</span>
-                  </div>
-                  <div className="flex flex-col items-center border-x border-[#151515]">
-                    <span className="text-neutral-600 block mb-1">STEP 02</span>
-                    <span>FETCH STREAMS</span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <span className="text-neutral-600 block mb-1">STEP 03</span>
-                    <span>VIEW PLOTS</span>
-                  </div>
-                </div>
+              <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+                {[
+                  {
+                    step: '01',
+                    title: 'Link Identity',
+                    sub: 'Google OAuth (gmail.readonly)',
+                    icon: KeyRound,
+                    active: Boolean(token),
+                  },
+                  {
+                    step: '02',
+                    title: 'Select Email',
+                    sub: 'Auto-scan or 1-click inbox pick',
+                    icon: Mail,
+                    active: recentMessages.length > 0,
+                  },
+                  {
+                    step: '03',
+                    title: 'Inspect Telemetry',
+                    sub: 'Gauge, Radar, DNS & JSON',
+                    icon: Activity,
+                    active: loading,
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.step}
+                      className={`rounded-xl p-4 border transition-all ${
+                        item.active
+                          ? 'border-emerald-400/50 bg-emerald-400/10'
+                          : 'border-[#181818] bg-[#050505]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-mono text-[10px] text-sky-400 font-bold">
+                          STEP {item.step}
+                        </span>
+                        <Icon
+                          className={`w-4 h-4 ${
+                            item.active ? 'text-emerald-400' : 'text-neutral-500'
+                          }`}
+                        />
+                      </div>
+                      <div className="font-bold text-sm text-white">{item.title}</div>
+                      <div className="font-mono text-[11px] text-neutral-500 mt-1">
+                        {item.sub}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
         </div>
       </div>
-      
     </div>
   );
 }
