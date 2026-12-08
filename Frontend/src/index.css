@@ -1,2 +1,10 @@
 @import "tailwindcss";
 
+@theme {
+  --color-cyber-bg: #050505;
+  --color-cyber-panel: #0a0a0a;
+  --color-cyber-sky: #38bdf8;
+  --color-cyber-emerald: #34d399;
+  --color-cyber-white: #f5f5f5;
+  --color-cyber-muted: #737373;
+}

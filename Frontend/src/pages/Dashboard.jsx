@@ -1,48 +1,78 @@
 import React, { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
+import { animate } from 'animejs';
 import AuthCard from '../Components/Auth/AuthCard.jsx';
 import ThreatChart from '../Components/ThreatChart.jsx';
 import AnalysisResultCard from '../Components/AnalysisResultCard.jsx';
+import { evaluateSecurityPosture } from '../utils/securityEvaluation.js';
+
+const TONE_STYLES = {
+  emerald: {
+    container: 'border-emerald-500/30 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.08),transparent)]',
+    tag: 'text-emerald-500/60',
+    icon: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+    level: 'text-emerald-400',
+  },
+  sky: {
+    container: 'border-sky-500/30 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.08),transparent)]',
+    tag: 'text-sky-500/60',
+    icon: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
+    level: 'text-sky-400',
+  },
+  amber: {
+    container: 'border-amber-500/40 bg-[radial-gradient(circle_at_top_left,rgba(245,158,11,0.08),transparent)]',
+    tag: 'text-amber-500/60',
+    icon: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+    level: 'text-amber-400',
+  },
+  rose: {
+    container: 'border-rose-500/50 bg-[radial-gradient(circle_at_top_left,rgba(244,63,94,0.12),transparent)]',
+    tag: 'text-rose-400/70',
+    icon: 'border-rose-500/40 bg-rose-500/10 text-rose-400',
+    level: 'text-rose-400',
+  },
+};
 
 export default function Dashboard() {
   const viewRef = useRef(null);
   const { success, analysisResult } = useSelector((state) => state.auth);
+  const hasAnalysis = Boolean(success && analysisResult);
+  const posture = hasAnalysis ? evaluateSecurityPosture(analysisResult) : null;
+  const toneStyle = posture ? TONE_STYLES[posture.tone] : TONE_STYLES.emerald;
 
   useEffect(() => {
-    const anime = window.anime;
-    if (anime) {
-      anime({ 
-        targets: viewRef.current, 
-        opacity: [0, 1], 
-        translateY: [20, 0],
-        duration: 800,
-        easing: 'easeOutExpo'
-      });
-    }
+    if (!viewRef.current) return;
+    const anim = animate(viewRef.current, {
+      opacity: [0, 1],
+      translateY: [20, 0],
+      duration: 800,
+      ease: 'outExpo',
+    });
+    return () => anim?.revert?.();
   }, []);
 
   return (
-    <div ref={viewRef} className="w-full px-4 md:px-16 py-10 max-w-[1600px] mx-auto flex flex-col gap-8 opacity-0">
+    <div ref={viewRef} className="w-full px-2 md:px-8 py-8 max-w-[1600px] mx-auto flex flex-col gap-8">
       
       {/* =====================================================================
           EXECUTIVE CONTROL HEADER
           ===================================================================== */}
       <div className="w-full border-b border-[#1f1f1f] pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
-          <p className="font-mono text-sky-400 text-xs tracking-widest mb-1">/ SYSTEM CENTRAL OPERATIVE</p>
-          <h2 className="text-4xl font-black tracking-tighter text-white">COMMAND CENTER</h2>
+          <p className="font-mono text-sky-400 text-xs tracking-widest mb-1 uppercase">/ System Central Operative</p>
+          <h2 className="text-3xl md:text-4xl font-black tracking-tight text-white">COMMAND CENTER</h2>
         </div>
         
         {/* Live System Status Badges */}
         <div className="flex items-center gap-3 font-mono text-[11px]">
-          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 rounded flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${success ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
+          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3.5 py-1.5 rounded-lg flex items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${hasAnalysis ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
             <span className="text-neutral-400">ENGINE STATUS:</span>
-            <span className={success ? 'text-emerald-400' : 'text-amber-400 font-bold'}>
-              {success ? 'ACTIVE DISPATCH' : 'STANDBY'}
+            <span className={hasAnalysis ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
+              {hasAnalysis ? 'ACTIVE DISPATCH' : 'STANDBY'}
             </span>
           </div>
-          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 rounded text-neutral-400 hidden sm:inline-block">
+          <div className="border border-[#1f1f1f] bg-[#0a0a0a] px-3.5 py-1.5 rounded-lg text-neutral-400 hidden sm:inline-block">
             SHIELD LAYER: <span className="text-white">ENFORCED</span>
           </div>
         </div>
@@ -55,39 +85,34 @@ export default function Dashboard() {
         
         {/* Left Column: Authentication Handshake Gate */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          <div className="border border-[#1f1f1f] bg-[#050505] p-1 rounded-sm">
-            <AuthCard />
-          </div>
-          <div className="border border-[#1f1f1f] bg-[#0a0a0a]/40 p-4 rounded font-mono text-[11px] text-neutral-500 leading-relaxed">
-            <span className="text-neutral-300 block mb-1">💡 SECURITY ASSISTANCE</span>
-            Use the identity card above to securely map outbound connection logs directly into your web layout interface.
+          <AuthCard />
+          <div className="border border-[#1f1f1f] bg-[#0a0a0a]/60 p-4 rounded-xl font-mono text-[11px] text-neutral-400 leading-relaxed">
+            <span className="text-neutral-200 font-bold block mb-1 uppercase">Security Assistance</span>
+            Authorize via Google OAuth above to inspect the latest inbox email headers, DNS records (MX, SPF, DMARC), and NLP risk posture.
           </div>
         </div>
 
         {/* Right Column: Visual Feedback Layer */}
         <div className="lg:col-span-8 flex flex-col gap-6 w-full">
-          {success ? (
+          {hasAnalysis && posture ? (
             <>
-              {/* =====================================================================
-                  NEW ADDITION: VISUAL POSITIVE REASSURANCE BANNER (NON-TECHNICAL EXECUTIVE VIEW)
-                  ===================================================================== */}
-              <div className="w-full border border-emerald-500/30 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.08),transparent)] p-6 rounded-sm relative overflow-hidden group">
-                <div className="absolute top-0 right-0 p-3 font-mono text-[9px] text-emerald-500/40 select-none">
-                  SECURE_ENV // STATUS_OK
+              {/* Dynamic Executive Security Posture Banner */}
+              <div className={`w-full border ${toneStyle.container} p-6 rounded-xl relative overflow-hidden group`}>
+                <div className={`hidden sm:block absolute top-0 right-0 p-3.5 font-mono text-[9px] ${toneStyle.tag} select-none`}>
+                  {posture.statusTag}
                 </div>
                 
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
                   <div className="flex items-start gap-4">
-                    {/* Big Checkmark/Shield Icon for immediate visual relief */}
-                    <div className="w-12 h-12 rounded border border-emerald-500/30 bg-emerald-500/10 flex items-center justify-center text-emerald-400 text-xl shrink-0">
-                      ✓
+                    <div className={`w-12 h-12 rounded-lg border ${toneStyle.icon} flex items-center justify-center text-xl shrink-0`}>
+                      {posture.icon}
                     </div>
                     <div>
                       <h4 className="text-lg font-bold text-white tracking-tight uppercase">
-                        Ecosystem Integrity Confirmed
+                        {posture.headline}
                       </h4>
-                      <p className="font-mono text-xs text-neutral-400 mt-0.5 max-w-xl leading-relaxed">
-                        The live pipeline diagnostics ran successfully. No high-risk structural vulnerabilities or credential anomalies were discovered during this operational cycle.
+                      <p className="font-mono text-xs text-neutral-300 mt-1 max-w-xl leading-relaxed">
+                        {posture.summary}
                       </p>
                     </div>
                   </div>
@@ -96,11 +121,15 @@ export default function Dashboard() {
                   <div className="grid grid-cols-2 gap-4 border-t md:border-t-0 md:border-l border-[#1f1f1f] pt-4 md:pt-0 md:pl-6 shrink-0 min-w-45">
                     <div>
                       <span className="block font-mono text-[10px] text-neutral-500">THREAT LEVEL</span>
-                      <span className="text-xl font-black font-mono text-emerald-400 uppercase tracking-tight">MINIMAL</span>
+                      <span className={`text-xl font-black font-mono ${toneStyle.level} uppercase tracking-tight`}>
+                        {posture.threatLevel}
+                      </span>
                     </div>
                     <div>
                       <span className="block font-mono text-[10px] text-neutral-500">RISK INDEX</span>
-                      <span className="text-xl font-black font-mono text-white tracking-tight">0.02%</span>
+                      <span className="text-xl font-black font-mono text-white tracking-tight">
+                        {posture.riskIndex}%
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -112,29 +141,29 @@ export default function Dashboard() {
               </div>
               
               {/* Visual Analytics Block */}
-              <div className="border border-[#1f1f1f] bg-[#0a0a0a] p-6 md:p-8 relative overflow-hidden group rounded-sm">
+              <div className="border border-[#1f1f1f] bg-[#0a0a0a]/90 p-6 md:p-8 relative overflow-hidden group rounded-xl">
                 <div className="absolute top-0 left-0 w-full h-px bg-linear-to-r from-transparent via-sky-500/40 to-transparent"></div>
                 
-                <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#121212] pb-4">
+                <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#161616] pb-4">
                   <div>
                     <h3 className="text-xl font-bold text-white tracking-tight">VECTOR SYNTHESIS</h3>
-                    <p className="font-mono text-xs text-neutral-500 mt-0.5">
-                      Plain Translation: A visual roadmap tracking verified threats against baseline behavior.
+                    <p className="font-mono text-xs text-neutral-400 mt-0.5">
+                      Multi-axis integrity map across NLP safety, MX, SPF, DMARC, and DKIM signals (higher = healthier).
                     </p>
                   </div>
-                  <span className="font-mono text-[10px] bg-sky-500/10 text-sky-400 border border-sky-500/20 px-2 py-0.5 rounded self-start sm:self-center">
+                  <span className="font-mono text-[10px] bg-sky-500/10 text-sky-400 border border-sky-500/20 px-2.5 py-1 rounded-md self-start sm:self-center">
                     LIVE RADAR
                   </span>
                 </div>
 
-                <div className="w-full bg-[#050505] p-4 rounded border border-[#121212]">
+                <div className="w-full bg-[#050505] p-4 rounded-lg border border-[#161616]">
                   <ThreatChart />
                 </div>
               </div>
             </>
           ) : (
             /* Onboarding Gateway State (Before Pipeline is Active) */
-            <div className="w-full min-h-115 border border-[#1f1f1f] border-dashed bg-[#070707]/60 backdrop-blur-xs rounded-sm p-8 flex flex-col justify-center items-center text-center relative overflow-hidden group">
+            <div className="w-full min-h-115 border border-[#1f1f1f] border-dashed bg-[#070707]/70 backdrop-blur-xs rounded-xl p-8 flex flex-col justify-center items-center text-center relative overflow-hidden group">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.03)_0%,transparent_70%)]"></div>
               
               <div className="relative z-10 max-w-md mx-auto flex flex-col items-center">

@@ -1,20 +1,18 @@
 import React, { useState, useEffect } from 'react';
+import { animate } from 'animejs';
 
 export default function Guide() {
   const [activeTab, setActiveTab] = useState(1);
   const [simulatedStatus, setSimulatedStatus] = useState('secure'); // Toggle between response types for training
 
   useEffect(() => {
-    const anime = window.anime;
-    if (anime) {
-      anime({
-        targets: '.guide-content-panel',
-        opacity: [0, 1],
-        translateY: [12, 0],
-        duration: 500,
-        easing: 'easeOutCubic'
-      });
-    }
+    const anim = animate('.guide-content-panel', {
+      opacity: [0, 1],
+      translateY: [12, 0],
+      duration: 500,
+      ease: 'outCubic',
+    });
+    return () => anim?.revert?.();
   }, [activeTab, simulatedStatus]);
 
   const steps = [
@@ -90,7 +88,7 @@ export default function Guide() {
 
         {/* RIGHT COLUMN: REFINED CONTENT VIEWPORT */}
         <div className="lg:col-span-8 border border-[#1f1f1f] bg-[#0a0a0a] p-6 md:p-8 relative flex flex-col min-h-130 rounded-sm">
-          <div className="guide-content-panel flex flex-col h-full opacity-0">
+          <div className="guide-content-panel flex flex-col h-full">
             
             {/* Context Heading */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#151515] pb-5 mb-6">

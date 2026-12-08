@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
     <!-- Production SEO Metadata Core -->
     <title>MailSentry // Decoupled Cyber-Intelligence Hub</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
-    <meta name="description" content="Enterprise-grade Bayesian threat mapping and real-time DNS telemetry console." />
+    <meta name="description" content="Email phishing detection with TF-IDF Naive Bayes NLP scoring and real-time MX, SPF, and DMARC telemetry." />
     <meta name="theme-color" content="#050505" />
 
     <!-- Google Font Infrastructure Optimization -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
 
     <style>
       body {
@@ -21,20 +21,21 @@
         color: #f5f5f5;
         margin: 0;
         overflow-x: hidden;
-        text-transform: uppercase;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
       }
 
       .custom-scroll::-webkit-scrollbar {
-        width: 4px;
+        width: 5px;
       }
       .custom-scroll::-webkit-scrollbar-thumb {
         background-color: #38bdf8;
+        border-radius: 9999px;
       }
       .custom-scroll::-webkit-scrollbar-track {
         background-color: #0a0a0a;
       }
 
-      /* Scanning line crt effect */
+      /* Subtle CRT texture overlay */
       .scanline {
         position: fixed;
         left: 0;
@@ -43,12 +44,12 @@
         height: 100%;
         pointer-events: none;
         z-index: 9999;
-        background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.2) 50%, rgba(0, 0, 0, 0.2));
+        background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.18) 50%, rgba(0, 0, 0, 0.18));
         background-size: 100% 4px;
-        opacity: 0.15;
+        opacity: 0.06;
       }
 
-      /* Cyber-Brutalist utility classes */
+      /* Cyber panel border utilities */
       .cyber-border { border: 1px solid #1f1f1f; }
       .cyber-border-b { border-bottom: 1px solid #1f1f1f; }
       .cyber-border-t { border-top: 1px solid #1f1f1f; }
@@ -60,16 +61,17 @@
         overflow: hidden;
         white-space: nowrap;
         width: 100%;
-        padding: 12px 0;
-        background: #38bdf8;
+        padding: 10px 0;
+        background: linear-gradient(90deg, #38bdf8, #22d3ee, #34d399);
         color: #050505;
-        font-weight: bold;
+        font-weight: 700;
       }
       .marquee-content {
         display: inline-block;
-        animation: marquee 15s linear infinite;
+        animation: marquee 22s linear infinite;
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.85rem;
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
       }
       @keyframes marquee {
         0% { transform: translateX(0); }
@@ -90,7 +92,7 @@
       }
     </style>
   </head>
-  <body class="font-sans antialiased bg-cyber-bg text-cyber-white select-none">
+  <body class="font-sans antialiased bg-cyber-bg text-cyber-white">
     <div class="scanline"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
