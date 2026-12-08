@@ -8,6 +8,7 @@ export default function AuthCard() {
   const dispatch = useDispatch();
   const { token, loading } = useSelector((state) => state.auth);
 
+  //used for the Google OAuth login flow, requesting the Gmail readonly scope for demonstration purposes
   const login = useGoogleLogin({
     onSuccess: (res) => dispatch(setTokenSuccess(res.access_token)),
     onError: (err) => dispatch(setAuthFailure(`OAuth error: ${err.error_description || 'Authorization cancelled'}`)),
